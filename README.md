@@ -1,0 +1,20 @@
+# Nocturne
+
+Menu bar app for macOS that dims the built-in screen below its system minimum, for watching videos at night.
+
+One slider: the upper part drives the native brightness, the lower part keeps it at minimum and dims further by scaling the display gamma table. Quitting the app restores the normal gamma.
+
+## Build
+
+Requires the Xcode Command Line Tools (no Xcode app needed).
+
+```bash
+swift build                # debug build, to check compilation
+./scripts/build-app.sh     # builds build/Nocturne.app
+open build/Nocturne.app
+```
+
+## Notes
+
+- Native brightness uses the private `DisplayServices` framework, loaded at runtime. If it disappears, the whole slider falls back to gamma dimming.
+- HDR video may partly bypass gamma dimming.
