@@ -8,7 +8,8 @@ import Observation
 ///
 ///     0 ─────────── threshold ─────────────────── 1
 ///     gamma dimming,          native brightness,
-///     native brightness at 0  gamma untouched
+///     native brightness at    gamma untouched
+///     its lowest lit step
 ///
 /// `@Observable` makes every stored property reactive, like a Pinia store.
 /// `@MainActor` means this code always runs on the main (UI) thread.
@@ -17,6 +18,9 @@ import Observation
 final class Dimmer {
     /// Share of the slider (from the top) driving the native brightness.
     private static let nativeShare = 0.6
+    /// Lowest native brightness that keeps the backlight on: 0 turns it off.
+    /// Matches the last step of the keyboard brightness keys (1/16).
+    private static let minimumNativeBrightness = 1.0 / 16
     /// Darkest gamma factor allowed, so the screen never goes fully black.
     private static let minimumGammaFactor: Float = 0.05
     /// macOS resets the gamma now and then (display change, Night Shift): reapply it at this pace.
@@ -57,18 +61,21 @@ final class Dimmer {
     /// Reads the current native brightness (it may have changed with the keyboard keys).
     func syncWithSystem() {
         guard gammaFactor >= 1, let displayID, let current = brightness.get(displayID) else { return }
-        level = threshold + (1 - threshold) * Double(current)
+        let floor = Self.minimumNativeBrightness
+        let progress = max(0, (Double(current) - floor) / (1 - floor))
+        level = threshold + (1 - threshold) * progress
     }
 
     private func apply() {
         guard let displayID else { return }
 
         if level >= threshold {
-            let native = (level - threshold) / (1 - threshold)
+            let progress = (level - threshold) / (1 - threshold)
+            let native = Self.minimumNativeBrightness + (1 - Self.minimumNativeBrightness) * progress
             brightness.set(Float(native), on: displayID)
             gammaFactor = 1
         } else {
-            brightness.set(0, on: displayID)
+            brightness.set(Float(Self.minimumNativeBrightness), on: displayID)
             // Squared curve: the eye is more sensitive in the dark, so give more slider room there.
             let progress = Float(level / threshold)
             gammaFactor = Self.minimumGammaFactor + (1 - Self.minimumGammaFactor) * progress * progress
