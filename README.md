@@ -21,3 +21,7 @@ The app icon is drawn in code: edit `scripts/make-icon.swift`, then run `swift s
 
 - Native brightness uses the private `DisplayServices` framework, loaded at runtime. If it disappears, the whole slider falls back to gamma dimming.
 - HDR video may partly bypass gamma dimming.
+
+## License
+
+MIT, see `LICENSE`.
