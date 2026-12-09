@@ -23,9 +23,14 @@ struct DimmerView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "moon.fill")
                         .accessibilityHidden(true)
-                    Slider(value: $dimmer.level, in: 0...1)
-                        .accessibilityLabel("Luminosité")
-                        .accessibilityValue(dimmer.percentLabel)
+                    VStack(spacing: 2) {
+                        Slider(value: $dimmer.level, in: 0...1)
+                            .accessibilityLabel("Luminosité")
+                            .accessibilityValue(dimmer.percentLabel)
+                        if let mark = dimmer.systemMinimumMark {
+                            SystemMinimumTick(position: mark)
+                        }
+                    }
                     Image(systemName: "sun.max.fill")
                         .accessibilityHidden(true)
                 }
@@ -52,5 +57,30 @@ struct DimmerView: View {
         .onAppear {
             dimmer.syncWithSystem()
         }
+    }
+}
+
+/// Small tick under the slider where the native brightness reaches its minimum:
+/// above it the slider drives the Mac brightness, below it Nocturne dims further.
+private struct SystemMinimumTick: View {
+    /// Position on the slider, from 0 to 1.
+    let position: Double
+
+    /// The slider track starts and ends about half a knob away from its edges.
+    private let trackInset: CGFloat = 10
+    private let height: CGFloat = 6
+
+    var body: some View {
+        // GeometryReader gives the available width, like measuring an element with getBoundingClientRect().
+        GeometryReader { proxy in
+            let x = trackInset + (proxy.size.width - 2 * trackInset) * position
+            Capsule()
+                .fill(.secondary)
+                .frame(width: 2, height: height)
+                .position(x: x, y: height / 2)
+        }
+        .frame(height: height)
+        // Decorative: the caption under the slider already says which zone you are in.
+        .accessibilityHidden(true)
     }
 }

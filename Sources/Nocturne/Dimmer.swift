@@ -25,10 +25,18 @@ final class Dimmer {
     private static let minimumGammaFactor: Float = 0.05
     /// macOS resets the gamma now and then (display change, Night Shift): reapply it at this pace.
     private static let reapplyInterval: TimeInterval = 2
+    /// How often to check whether the native brightness was changed outside Nocturne (keys, Control Center).
+    private static let watchInterval: TimeInterval = 0.5
+    /// Ignore changes for this long after Nocturne sets the brightness, while macOS settles the new value.
+    private static let ownChangeGracePeriod: TimeInterval = 1
+    /// Smallest difference treated as an outside change (one keyboard step is 1/16 ≈ 0.06).
+    private static let changeTolerance: Float = 0.01
 
     /// Slider value, from 0 (darkest) to 1 (full brightness). `didSet` is a watcher.
     var level: Double = 1 {
-        didSet { apply() }
+        didSet {
+            if !isFollowingSystem { apply() }
+        }
     }
 
     private(set) var hasBuiltInDisplay = false
@@ -38,11 +46,18 @@ final class Dimmer {
     private var gamma: DisplayGamma?
     private var gammaFactor: Float = 1
     private var reapplyTimer: Timer?
+    private var watchTimer: Timer?
+    /// Last native brightness Nocturne set or read, to tell its own changes from outside ones.
+    private var expectedNative: Float?
+    private var lastNativeWrite = Date.distantPast
+    /// True while `level` mirrors the system, so `didSet` does not write the value back.
+    private var isFollowingSystem = false
 
     init() {
         attachToBuiltInDisplay()
         syncWithSystem()
         observeSystemEvents()
+        startWatchingNativeBrightness()
     }
 
     var percentLabel: String {
@@ -53,17 +68,43 @@ final class Dimmer {
         level < threshold
     }
 
+    /// Slider position (0 to 1) where the native minimum is reached, to mark it in the UI.
+    /// Nil when the native brightness cannot be controlled (the whole slider is then gamma).
+    var systemMinimumMark: Double? {
+        brightness.isAvailable ? threshold : nil
+    }
+
     /// Below this slider value, the native brightness is at its minimum and gamma takes over.
     private var threshold: Double {
         brightness.isAvailable ? 1 - Self.nativeShare : 1
     }
 
-    /// Reads the current native brightness (it may have changed with the keyboard keys).
+    /// Moves the slider to the current native brightness, unless Nocturne is dimming below it.
     func syncWithSystem() {
-        guard gammaFactor >= 1, let displayID, let current = brightness.get(displayID) else { return }
+        guard gammaFactor >= 1 else { return }
+        followNativeBrightness()
+    }
+
+    /// Drops the extra dimming and mirrors the native brightness on the slider, without writing it back.
+    private func followNativeBrightness() {
+        guard let displayID, let current = brightness.get(displayID) else { return }
+        expectedNative = current
+
         let floor = Self.minimumNativeBrightness
         let progress = max(0, (Double(current) - floor) / (1 - floor))
+        isFollowingSystem = true
         level = threshold + (1 - threshold) * progress
+        isFollowingSystem = false
+
+        gammaFactor = 1
+        gamma?.apply(factor: gammaFactor)
+        updateReapplyTimer()
+    }
+
+    private func setNative(_ value: Double, on displayID: CGDirectDisplayID) {
+        brightness.set(Float(value), on: displayID)
+        expectedNative = Float(value)
+        lastNativeWrite = Date()
     }
 
     private func apply() {
@@ -72,10 +113,10 @@ final class Dimmer {
         if level >= threshold {
             let progress = (level - threshold) / (1 - threshold)
             let native = Self.minimumNativeBrightness + (1 - Self.minimumNativeBrightness) * progress
-            brightness.set(Float(native), on: displayID)
+            setNative(native, on: displayID)
             gammaFactor = 1
         } else {
-            brightness.set(Float(Self.minimumNativeBrightness), on: displayID)
+            setNative(Self.minimumNativeBrightness, on: displayID)
             // Squared curve: the eye is more sensitive in the dark, so give more slider room there.
             let progress = Float(level / threshold)
             gammaFactor = Self.minimumGammaFactor + (1 - Self.minimumGammaFactor) * progress * progress
@@ -103,6 +144,26 @@ final class Dimmer {
             reapplyTimer?.invalidate()
             reapplyTimer = nil
         }
+    }
+
+    /// macOS sends no event when the brightness changes, so poll it (one cheap call twice a second).
+    private func startWatchingNativeBrightness() {
+        guard brightness.isAvailable else { return }
+        watchTimer = Timer.scheduledTimer(withTimeInterval: Self.watchInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkForOutsideChange() }
+        }
+    }
+
+    private func checkForOutsideChange() {
+        guard
+            let displayID,
+            let expectedNative,
+            Date().timeIntervalSince(lastNativeWrite) > Self.ownChangeGracePeriod,
+            let current = brightness.get(displayID),
+            abs(current - expectedNative) > Self.changeTolerance
+        else { return }
+
+        followNativeBrightness()
     }
 
     private func reapplyGamma() {
