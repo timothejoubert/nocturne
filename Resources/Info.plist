@@ -8,6 +8,8 @@
     <string>Nocturne</string>
     <key>CFBundleIdentifier</key>
     <string>com.timothejoubert.nocturne</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>Nocturne</string>
     <key>CFBundlePackageType</key>

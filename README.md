@@ -14,6 +14,8 @@ swift build                # debug build, to check compilation
 open build/Nocturne.app
 ```
 
+The app icon is drawn in code: edit `scripts/make-icon.swift`, then run `swift scripts/make-icon.swift` to regenerate `Resources/AppIcon.icns`.
+
 ## Notes
 
 - Native brightness uses the private `DisplayServices` framework, loaded at runtime. If it disappears, the whole slider falls back to gamma dimming.
