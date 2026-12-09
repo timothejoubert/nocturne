@@ -12,6 +12,7 @@ Requires the Xcode Command Line Tools (no Xcode app needed).
 swift build                # debug build, to check compilation
 ./scripts/build-app.sh     # builds build/Nocturne.app
 open build/Nocturne.app
+./scripts/build-app.sh --install   # builds, replaces /Applications/Nocturne.app and launches it
 ```
 
 The app icon is drawn in code: edit `scripts/make-icon.swift`, then run `swift scripts/make-icon.swift` to regenerate `Resources/AppIcon.icns`.
