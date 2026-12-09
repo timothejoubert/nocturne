@@ -10,8 +10,8 @@ Requires the Xcode Command Line Tools (no Xcode app needed).
 
 ```bash
 swift build                # debug build, to check compilation
-./scripts/build-app.sh     # builds build/Nocturne.app
-open build/Nocturne.app
+./scripts/build-app.sh     # builds build.noindex/Nocturne.app
+open build.noindex/Nocturne.app
 ./scripts/build-app.sh --install   # builds, replaces /Applications/Nocturne.app and launches it
 ```
 

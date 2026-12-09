@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds build/Nocturne.app from the Swift package (no Xcode project needed).
+# Builds build.noindex/Nocturne.app from the Swift package (no Xcode project needed).
+# The .noindex suffix keeps Spotlight from listing this copy next to the installed one.
 # Usage: ./scripts/build-app.sh [--install]
 #   --install  also replaces /Applications/Nocturne.app and launches it.
 set -euo pipefail
@@ -14,7 +15,7 @@ esac
 cd "$(dirname "$0")/.."
 swift build -c release
 
-app="build/Nocturne.app"
+app="build.noindex/Nocturne.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Nocturne" "$app/Contents/MacOS/Nocturne"
